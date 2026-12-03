@@ -32,16 +32,21 @@ class Store:
 
     @contextmanager
     def edit(self, module):
+        # 一次事务里可能跨模块回写（复核→预测、纠错→标注），
+        # 因此把事务中读到的每个模块都缓存并在提交时一并落库，
+        # 所有写入共用同一个连接与事务，保证原子性。
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             records = self.read(db, module)
-            token = self.active.set((db, module, records))
+            snapshots: dict[str, list] = {module: records}
+            token = self.active.set((db, module, snapshots))
             try:
                 yield
-                db.execute(
-                    "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
-                )
+                for name, rows in snapshots.items():
+                    db.execute(
+                        "UPDATE modules SET records=? WHERE name=?",
+                        (json.dumps(rows, ensure_ascii=False), name),
+                    )
             finally:
                 self.active.reset(token)
 
@@ -58,8 +63,12 @@ class Store:
     def rows(self, module):
         active = self.active.get()
         if active:
-            db, current, records = active
-            return records if module == current else self.read(db, module)
+            db, _module, snapshots = active
+            if module in snapshots:
+                return snapshots[module]
+            rows = self.read(db, module)
+            snapshots[module] = rows
+            return rows
         with closing(self.connect()) as db:
             return self.read(db, module)
 

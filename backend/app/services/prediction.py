@@ -11,7 +11,11 @@ class PredictionService(BaseModuleService):
     MODULE = "prediction"
     ENTITY = "预测结果"
     OPERATION_TERM = "确认预测"
-    LIST_FIELDS = ["案例编号", "预测类别", "置信度", "模型版本", "登记编号", "负责人", "附注"]
+    LIST_FIELDS = [
+        "案例编号", "预测类别", "置信度", "模型版本",
+        "模型原类别", "最终类别", "复核回执", "关联复核单",
+        "登记编号", "负责人", "附注",
+    ]
     REQUIRED_FIELDS = ["案例编号", "预测类别", "置信度"]
     STATUS_ORDER = ["草稿", "待确认", "已确认", "已撤回"]
     ACTION_RULES = {"确认预测": "已确认", "提交确认": "待确认", "撤回记录": "已撤回"}
